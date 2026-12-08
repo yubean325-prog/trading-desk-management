@@ -20,7 +20,7 @@
   const CLUSTER_GAP = 0;
   const AISLE_X = 48;
   const AISLE_Y = 48;
-  const GROUP_LABELS = ["A", "B", "C", "D", "E", "F", "G", "Bar"];
+  const GROUP_LABELS = ["A", "B", "C", "D", "E", "F", "G", "N", "Bar"];
 
   const STRINGS = {
     "zh-HK": {
@@ -29,6 +29,7 @@
       searchPlaceholder: "搜尋姓名或電郵",
       addUser: "＋ 用戶",
       addDesk: "＋ 枱",
+      addDeskTitle: "新增一張枱（橫向）",
       export: "匯出",
       import: "匯入",
       exportCsv: "個案 CSV",
@@ -170,6 +171,7 @@
       searchPlaceholder: "Search name or email",
       addUser: "+ User",
       addDesk: "+ Desk",
+      addDeskTitle: "Add a desk (landscape)",
       export: "Export",
       import: "Import",
       exportCsv: "Cases CSV",
@@ -830,7 +832,7 @@
   }
 
   function inferGroup(label) {
-    const m = String(label).match(/^[A-Ga-g甲乙丙丁戊]/);
+    const m = String(label).match(/^[A-GNa-gn甲乙丙丁戊]/);
     if (!m) return "";
     const g = m[0].toUpperCase();
     const map = { 甲: "A", 乙: "B", 丙: "C", 丁: "D", 戊: "E" };
@@ -911,14 +913,20 @@
   }
 
   function nextDeskLabel() {
-    const nums = state.desks
-      .map((d) => {
-        const m = String(d.label).match(/(\d+)/);
-        return m ? Number(m[1]) : 0;
-      })
-      .filter((n) => n > 0);
-    const next = (nums.length ? Math.max(...nums) : 0) + 1;
-    return prefs.lang === "en" ? `Desk ${next}` : `枱 ${next}`;
+    const used = new Set(state.desks.map((d) => String(d.label)));
+    for (let i = 1; i <= 300; i++) {
+      const label = `N${i}`;
+      if (!used.has(label)) return label;
+    }
+    return `N${Date.now()}`;
+  }
+
+  function newDeskTemplate(partial = {}) {
+    return {
+      kind: "desk",
+      rotation: 90,
+      ...partial,
+    };
   }
 
   function aabbForDeskAt(desk, x, y) {
@@ -1002,9 +1010,9 @@
     return true;
   }
 
-  function wouldOverlap(deskId, x, y) {
-    const moving = deskId ? getDesk(deskId) : { kind: "desk", rotation: 0 };
-    const A = toObb(moving || { kind: "desk", rotation: 0 }, x, y);
+  function wouldOverlap(deskId, x, y, draft) {
+    const moving = deskId ? getDesk(deskId) : draft || newDeskTemplate();
+    const A = toObb(moving || newDeskTemplate(), x, y);
     for (const other of state.desks) {
       if (other.id === deskId) continue;
       const B = toObb(other, other.x, other.y);
@@ -1029,21 +1037,62 @@
     return { x: lastValid.x, y: lastValid.y, blocked: true };
   }
 
-  function findFreeSpot() {
-    const step = GRID;
-    const maxX = 1800;
-    const maxY = 1400;
+  function findFreeSpot(draft) {
+    const probe = draft || newDeskTemplate();
+    const { w, h } = deskSize(probe);
+    const step = Math.max(GRID * 4, 8);
+    let maxX = 1200;
+    let maxY = 900;
+    for (const d of state.desks) {
+      const b = deskAabb(d);
+      maxX = Math.max(maxX, b.right + w + 120);
+      maxY = Math.max(maxY, b.bottom + h + 120);
+    }
     for (let y = FLOOR_PAD; y <= maxY; y += step) {
       for (let x = FLOOR_PAD; x <= maxX; x += step) {
-        if (!wouldOverlap(null, x, y)) return { x, y };
+        if (!wouldOverlap(null, x, y, probe)) return { x: snap(x), y: snap(y) };
       }
     }
     let x = FLOOR_PAD;
-    let y = FLOOR_PAD + state.desks.length * (DESK_H + 8);
-    while (wouldOverlap(null, x, y)) {
-      y += DESK_H + 8;
+    let y = FLOOR_PAD + state.desks.length * (h + 12);
+    while (wouldOverlap(null, x, y, probe)) {
+      y += h + 12;
     }
-    return { x, y };
+    return { x: snap(x), y: snap(y) };
+  }
+
+  function addNewDesk() {
+    const label = nextDeskLabel();
+    const template = newDeskTemplate({ label, group: "N" });
+    const spot = findFreeSpot(template);
+    const desk = makeDesk({
+      id: uid("desk"),
+      label,
+      group: "N",
+      rotation: 90,
+      x: spot.x,
+      y: spot.y,
+    });
+    if (wouldOverlap(null, desk.x, desk.y, desk)) {
+      // Force place below everything if scan failed
+      let maxBottom = FLOOR_PAD;
+      for (const d of state.desks) {
+        maxBottom = Math.max(maxBottom, deskAabb(d).bottom);
+      }
+      desk.x = FLOOR_PAD;
+      desk.y = snap(maxBottom + 16);
+    }
+    state.desks.push(desk);
+    saveState();
+    render();
+    toast(t("deskAdded", { label: desk.label }));
+    openDeskDialog(desk.id);
+    // Scroll new desk into view
+    requestAnimationFrame(() => {
+      const node = el.floor.querySelector(`[data-desk-id="${desk.id}"]`);
+      if (node) node.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+    });
+    return desk;
   }
 
   function snap(v) {
@@ -2021,26 +2070,9 @@
   /* ---------- events ---------- */
 
   document.getElementById("btnAddUser").addEventListener("click", () => openUserDialog(null));
-  document.getElementById("btnAddDesk").addEventListener("click", () => {
-    const spot = findFreeSpot();
-    const label = nextDeskLabel();
-    const desk = makeDesk({
-      id: uid("desk"),
-      label,
-      group: inferGroup(label),
-      x: spot.x,
-      y: spot.y,
-    });
-    if (wouldOverlap(desk.id, desk.x, desk.y)) {
-      toast(t("noFreeSpot"));
-      return;
-    }
-    state.desks.push(desk);
-    saveState();
-    render();
-    toast(t("deskAdded", { label: desk.label }));
-    openDeskDialog(desk.id);
-  });
+  document.getElementById("btnAddDesk").addEventListener("click", () => addNewDesk());
+  const btnAddDeskFloor = document.getElementById("btnAddDeskFloor");
+  if (btnAddDeskFloor) btnAddDeskFloor.addEventListener("click", () => addNewDesk());
 
   document.getElementById("btnExportJson").addEventListener("click", exportJson);
   document.getElementById("btnExportCsv").addEventListener("click", exportCsv);

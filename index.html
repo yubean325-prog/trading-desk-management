@@ -22,7 +22,7 @@
         <input id="searchInput" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="搜尋姓名或電郵" autocomplete="off" />
       </label>
       <button type="button" class="btn" id="btnAddUser" data-i18n="addUser">＋ 用戶</button>
-      <button type="button" class="btn btn-primary" id="btnAddDesk" data-i18n="addDesk">＋ 枱</button>
+      <button type="button" class="btn btn-primary" id="btnAddDesk" data-i18n="addDesk" data-i18n-title="addDeskTitle" title="新增一張枱（橫向）">＋ 枱</button>
       <button type="button" class="btn" id="btnExportJson" data-i18n="export" data-i18n-title="exportTitle" title="匯出備份">匯出</button>
       <button type="button" class="btn" id="btnImportJson" data-i18n="import" data-i18n-title="importTitle" title="匯入備份">匯入</button>
       <button type="button" class="btn" id="btnExportCsv" data-i18n="exportCsv" data-i18n-title="exportCsvTitle" title="匯出個案 CSV">個案 CSV</button>
@@ -50,13 +50,16 @@
     <section class="floor-wrap">
       <div class="floor-toolbar">
         <span id="floorHint" data-i18n="floorHint">左鍵按住 1 秒編輯；右鍵按住 2 秒轉動枱（360°）。右上角加減可放大縮細。</span>
-        <div class="zoom-controls">
-          <button type="button" class="btn btn-square" id="btnZoomOut" title="-">−</button>
-          <span id="zoomLabel" class="zoom-label">100%</span>
-          <button type="button" class="btn btn-square" id="btnZoomIn" title="+">＋</button>
-          <button type="button" class="btn" id="btnZoomReset" data-i18n="zoomReset">重設</button>
+        <div class="floor-toolbar-actions">
+          <button type="button" class="btn btn-primary" id="btnAddDeskFloor" data-i18n="addDesk" data-i18n-title="addDeskTitle" title="新增一張枱（橫向）">＋ 枱</button>
+          <div class="zoom-controls">
+            <button type="button" class="btn btn-square" id="btnZoomOut" title="-">−</button>
+            <span id="zoomLabel" class="zoom-label">100%</span>
+            <button type="button" class="btn btn-square" id="btnZoomIn" title="+">＋</button>
+            <button type="button" class="btn" id="btnZoomReset" data-i18n="zoomReset">重設</button>
+          </div>
+          <span id="deskCount" class="meta"></span>
         </div>
-        <span id="deskCount" class="meta"></span>
       </div>
       <div class="floor-viewport" id="floorViewport">
         <div class="floor-sizer" id="floorSizer">

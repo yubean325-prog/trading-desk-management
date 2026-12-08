@@ -383,11 +383,18 @@ body {
   border-bottom: 1px solid var(--line);
 }
 
+.floor-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
 .zoom-controls {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
 }
 
 .zoom-label {
