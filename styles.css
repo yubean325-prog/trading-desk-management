@@ -1186,11 +1186,38 @@ body {
   font-size: 0.72rem;
   opacity: 0.35;
   filter: grayscale(1);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 
 .gear-tag.on {
   opacity: 1;
   filter: none;
+}
+
+.gear-tag .gear-svg,
+.computer-ico svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.gear-tag-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.computer-ico {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  color: currentColor;
+}
+
+.computer-row .check-pill {
+  min-width: 0;
 }
 
 .desk-model {

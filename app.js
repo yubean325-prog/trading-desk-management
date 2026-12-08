@@ -89,6 +89,10 @@
       loadUser: "載入用戶",
       namePlaceholder: "直接輸入姓名",
       emailPlaceholder: "選填",
+      computerGear: "電腦類型",
+      computerNone: "未設定",
+      computerPc: "PC",
+      computerLaptop: "Laptop",
       avGear: "語音裝置（IP Trade）",
       mic: "咪",
       speaker: "喇叭",
@@ -231,6 +235,10 @@
       loadUser: "Load user",
       namePlaceholder: "Type name here",
       emailPlaceholder: "Optional",
+      computerGear: "Computer",
+      computerNone: "Unset",
+      computerPc: "PC",
+      computerLaptop: "Laptop",
       avGear: "Voice gear (IP Trade)",
       mic: "Mic",
       speaker: "Speaker",
@@ -385,6 +393,7 @@
         hdmiPorts: clampMonitors(cur.hdmiPorts ?? 0),
         mic: Boolean(cur.mic),
         speaker: Boolean(cur.speaker),
+        computer: normalizeComputer(cur.computer),
         userId: cur.userId || null,
       };
     });
@@ -472,6 +481,29 @@
     return label;
   }
 
+  function normalizeComputer(v) {
+    return v === "pc" || v === "laptop" ? v : "";
+  }
+
+  function iconPc() {
+    return `<svg class="gear-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="14" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 18h8M6 21h12M10 14v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="18" y="6" width="3" height="9" rx="0.5" fill="currentColor"/></svg>`;
+  }
+
+  function iconLaptop() {
+    return `<svg class="gear-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 18h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 18l1 2h8l1-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  }
+
+  function computerGearTag(computer) {
+    const type = normalizeComputer(computer);
+    if (type === "pc") {
+      return `<span class="gear-tag computer-tag on" title="${escapeHtml(t("computerPc"))}">${iconPc()}<span class="gear-tag-label">PC</span></span>`;
+    }
+    if (type === "laptop") {
+      return `<span class="gear-tag computer-tag on" title="${escapeHtml(t("computerLaptop"))}">${iconLaptop()}<span class="gear-tag-label">Laptop</span></span>`;
+    }
+    return `<span class="gear-tag computer-tag" title="${escapeHtml(t("computerNone"))}">${iconPc()}</span>`;
+  }
+
   function iconUser(occupied) {
     return `<svg class="ico ico-user${occupied ? " on" : ""}" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="8" r="4" fill="currentColor"/>
@@ -501,7 +533,7 @@
   /** @typedef {{ id: string, name: string, email: string, cases: Case[], moves: Move[] }} User */
   /** @typedef {{ id: string, title: string, what: string, done: string, status: 'open'|'done', createdAt: string, updatedAt: string }} Case */
   /** @typedef {{ id: string, at: string, fromDeskId: string|null, toDeskId: string|null, fromLabel: string, toLabel: string }} Move */
-  /** @typedef {{ id: string, label: string, group: string, x: number, y: number, monitors: number, monitorModel?: string, hdmiPorts?: number, mic?: boolean, speaker?: boolean, userId: string|null, rotation?: number, kind?: 'desk'|'bar', barW?: number, barH?: number, deskW?: number, deskH?: number }} Desk */
+  /** @typedef {{ id: string, label: string, group: string, x: number, y: number, monitors: number, monitorModel?: string, hdmiPorts?: number, mic?: boolean, speaker?: boolean, computer?: 'pc'|'laptop'|'', userId: string|null, rotation?: number, kind?: 'desk'|'bar', barW?: number, barH?: number, deskW?: number, deskH?: number }} Desk */
 
   /** @type {{ users: User[], desks: Desk[] }} */
   let state = loadState();
@@ -541,6 +573,9 @@
     deskUserEmail: document.getElementById("deskUserEmail"),
     deskMic: document.getElementById("deskMic"),
     deskSpeaker: document.getElementById("deskSpeaker"),
+    deskComputerNone: document.getElementById("deskComputerNone"),
+    deskComputerPc: document.getElementById("deskComputerPc"),
+    deskComputerLaptop: document.getElementById("deskComputerLaptop"),
     monitorModel: document.getElementById("monitorModel"),
     hdmiCount: document.getElementById("hdmiCount"),
     monitorSummary: document.getElementById("monitorSummary"),
@@ -595,6 +630,7 @@
       hdmiPorts: partial.hdmiPorts !== undefined ? clampMonitors(partial.hdmiPorts) : 0,
       mic: Boolean(partial.mic),
       speaker: Boolean(partial.speaker),
+      computer: normalizeComputer(partial.computer),
       userId: partial.userId || null,
       barW: partial.barW,
       barH: partial.barH,
@@ -822,6 +858,7 @@
         hdmiPorts: clampMonitors(d.hdmiPorts ?? 0),
         mic: Boolean(d.mic),
         speaker: Boolean(d.speaker),
+        computer: normalizeComputer(d.computer),
         userId: d.userId && userIds.has(d.userId) ? d.userId : null,
         deskW: Number.isFinite(d.deskW) ? Number(d.deskW) : undefined,
         deskH: Number.isFinite(d.deskH) ? Number(d.deskH) : undefined,
@@ -1209,6 +1246,7 @@
 
       const gearBits = `
         <div class="desk-gear">
+          ${computerGearTag(desk.computer)}
           <span class="gear-tag${desk.mic ? " on" : ""}" title="${escapeHtml(t("mic"))}">🎤</span>
           <span class="gear-tag${desk.speaker ? " on" : ""}" title="${escapeHtml(t("speaker"))}">🔊</span>
           ${desk.hdmiPorts ? `<span class="gear-tag on" title="HDMI">H×${desk.hdmiPorts}</span>` : ""}
@@ -1562,6 +1600,10 @@
     el.monitorModel.value = desk.monitorModel || DEFAULT_MONITOR_MODEL;
     el.deskMic.checked = Boolean(desk.mic);
     el.deskSpeaker.checked = Boolean(desk.speaker);
+    const computer = normalizeComputer(desk.computer);
+    if (el.deskComputerPc) el.deskComputerPc.checked = computer === "pc";
+    if (el.deskComputerLaptop) el.deskComputerLaptop.checked = computer === "laptop";
+    if (el.deskComputerNone) el.deskComputerNone.checked = !computer;
     el.deskUserName.value = user ? user.name : "";
     el.deskUserEmail.value = user ? user.email : "";
 
@@ -1590,6 +1632,8 @@
     desk.monitorModel = el.monitorModel.value.trim() || DEFAULT_MONITOR_MODEL;
     desk.mic = Boolean(el.deskMic.checked);
     desk.speaker = Boolean(el.deskSpeaker.checked);
+    const computerRadio = document.querySelector('input[name="deskComputer"]:checked');
+    desk.computer = normalizeComputer(computerRadio && computerRadio.value);
 
     const name = el.deskUserName.value.trim();
     const email = el.deskUserEmail.value.trim();
