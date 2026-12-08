@@ -1,0 +1,6 @@
+.vercel
+yutin-shop/
+assets/crops/
+*.log
+.DS_Store
+Thumbs.db

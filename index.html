@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>交易枱管理</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    try {
+      var p = JSON.parse(localStorage.getItem("trading-desk-prefs") || "{}");
+      if (p.theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+      if (p.lang === "en") document.documentElement.lang = "en";
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand" data-i18n="appTitle">交易枱管理</h1>
+    <div class="topbar-actions">
+      <label class="search-wrap">
+        <span class="sr-only" data-i18n="search">搜尋</span>
+        <input id="searchInput" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="搜尋姓名或電郵" autocomplete="off" />
+      </label>
+      <button type="button" class="btn" id="btnAddUser" data-i18n="addUser">＋ 用戶</button>
+      <button type="button" class="btn btn-primary" id="btnAddDesk" data-i18n="addDesk">＋ 枱</button>
+      <button type="button" class="btn" id="btnExportJson" data-i18n="export" data-i18n-title="exportTitle" title="匯出備份">匯出</button>
+      <button type="button" class="btn" id="btnImportJson" data-i18n="import" data-i18n-title="importTitle" title="匯入備份">匯入</button>
+      <button type="button" class="btn" id="btnExportCsv" data-i18n="exportCsv" data-i18n-title="exportCsvTitle" title="匯出個案 CSV">個案 CSV</button>
+      <button type="button" class="btn btn-toggle" id="btnLang" title="Language / 語言">EN</button>
+      <button type="button" class="btn btn-toggle" id="btnTheme" data-i18n-title="themeTitle" title="深色模式">☾</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden />
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="panel">
+        <h2 data-i18n="users">用戶</h2>
+        <p class="hint" data-i18n="usersHint">未分配枱嘅用戶可拖去空枱，或喺枱詳情入面分配。</p>
+        <ul id="userList" class="user-list"></ul>
+      </section>
+      <section class="panel legend">
+        <h2 data-i18n="legend">圖例</h2>
+        <div class="legend-row"><span class="dot open"></span> <span data-i18n="legendOpen">有未完個案</span></div>
+        <div class="legend-row"><span class="dot empty"></span> <span data-i18n="legendEmpty">空枱</span></div>
+        <div class="legend-row"><span class="dot occupied"></span> <span data-i18n="legendOccupied">已有人</span></div>
+      </section>
+    </aside>
+
+    <section class="floor-wrap">
+      <div class="floor-toolbar">
+        <span id="floorHint" data-i18n="floorHint">左鍵按住 1 秒編輯；右鍵按住 2 秒轉動枱（360°）。右上角加減可放大縮細。</span>
+        <div class="zoom-controls">
+          <button type="button" class="btn btn-square" id="btnZoomOut" title="-">−</button>
+          <span id="zoomLabel" class="zoom-label">100%</span>
+          <button type="button" class="btn btn-square" id="btnZoomIn" title="+">＋</button>
+          <button type="button" class="btn" id="btnZoomReset" data-i18n="zoomReset">重設</button>
+        </div>
+        <span id="deskCount" class="meta"></span>
+      </div>
+      <div class="floor-viewport" id="floorViewport">
+        <div class="floor-sizer" id="floorSizer">
+          <div id="floor" class="floor" data-i18n-aria="floorAria" aria-label="交易枱平面圖"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="dlgUser" class="dlg">
+    <form id="formUser">
+      <h2 id="dlgUserTitle" data-i18n="addUserTitle">新增用戶</h2>
+      <label><span data-i18n="name">姓名</span> <span class="req">*</span>
+        <input id="userName" name="name" required maxlength="80" autocomplete="name" />
+      </label>
+      <label><span data-i18n="email">電郵</span>
+        <input id="userEmail" name="email" type="email" maxlength="120" autocomplete="email" />
+      </label>
+      <div class="dlg-actions">
+        <button type="submit" class="btn btn-primary" value="ok" data-i18n="save">儲存</button>
+        <button type="button" class="btn" id="btnUserCancel" data-i18n="cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgDesk" class="dlg dlg-wide">
+    <div class="dlg-head">
+      <h2 id="deskTitle" data-i18n="deskDetails">枱詳情</h2>
+      <button type="button" class="btn btn-icon" id="btnCloseDesk" data-i18n-aria="close" aria-label="關閉">✕</button>
+    </div>
+    <div class="desk-detail">
+      <div class="desk-meta">
+        <label class="inline-label"><span data-i18n="deskNo">枱號</span>
+          <input id="deskLabel" maxlength="20" />
+        </label>
+        <div class="monitor-ctrl">
+          <span data-i18n="monitors">顯示器</span>
+          <button type="button" class="btn btn-square" id="monMinus" data-i18n-aria="decrease" aria-label="減少">−</button>
+          <input id="monCount" type="number" min="0" max="20" />
+          <button type="button" class="btn btn-square" id="monPlus" data-i18n-aria="increase" aria-label="增加">＋</button>
+        </div>
+      </div>
+
+      <section class="form-section">
+        <h3 data-i18n="user">用戶</h3>
+        <div class="form-grid">
+          <label><span data-i18n="name">姓名</span>
+            <input id="deskUserName" maxlength="80" autocomplete="name" data-i18n-placeholder="namePlaceholder" placeholder="直接輸入姓名" />
+          </label>
+          <label><span data-i18n="email">電郵</span>
+            <input id="deskUserEmail" type="email" maxlength="120" autocomplete="email" data-i18n-placeholder="emailPlaceholder" placeholder="選填" />
+          </label>
+        </div>
+        <div class="assign-row compact">
+          <select id="assignSelect"></select>
+          <button type="button" class="btn" id="btnLoadUser" data-i18n="loadUser">載入用戶</button>
+          <button type="button" class="btn btn-danger" id="btnUnassign" data-i18n="clearDesk">清枱</button>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <h3 data-i18n="avGear">語音裝置（IP Trade）</h3>
+        <div class="gear-row">
+          <label class="check-pill">
+            <input type="checkbox" id="deskMic" />
+            <span class="gear-ico" aria-hidden="true">🎤</span>
+            <span data-i18n="mic">咪</span>
+          </label>
+          <label class="check-pill">
+            <input type="checkbox" id="deskSpeaker" />
+            <span class="gear-ico" aria-hidden="true">🔊</span>
+            <span data-i18n="speaker">喇叭</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <h3 data-i18n="displayGear">顯示器詳情</h3>
+        <div class="form-grid">
+          <label class="span-2"><span data-i18n="monitorModel">螢光幕型號</span>
+            <input id="monitorModel" maxlength="160" data-i18n-placeholder="monitorModelPh" placeholder="Dell UltraSharp U3225QE" />
+          </label>
+          <label><span data-i18n="hdmiPorts">HDMI Port</span>
+            <div class="monitor-ctrl tight">
+              <button type="button" class="btn btn-square" id="hdmiMinus" aria-label="-">−</button>
+              <input id="hdmiCount" type="number" min="0" max="20" />
+              <button type="button" class="btn btn-square" id="hdmiPlus" aria-label="+">＋</button>
+            </div>
+          </label>
+        </div>
+        <p class="hint monitor-spec" data-i18n="monitorSpecNote">全場標準：Dell UltraSharp U3225QE — 32 吋 4K（3840 × 2160）Thunderbolt Hub，最高 120Hz</p>
+        <p class="hint"><a id="monitorProductLink" href="https://www.dell.com/en-us/shop/monitors/apd/dell-ultrasharp-32-4k-thunderbolt-hub-monitor-u3225qe/u3225qe_monitor/-" target="_blank" rel="noopener noreferrer" data-i18n="monitorLink">Dell 產品頁</a></p>
+        <p class="hint" id="monitorSummary"></p>
+      </section>
+
+      <div class="cases-block">
+        <div class="cases-head">
+          <h3 data-i18n="cases">個案</h3>
+          <button type="button" class="btn btn-primary" id="btnAddCase" data-i18n="addCase">＋ 個案</button>
+        </div>
+        <div class="case-table-wrap">
+          <div class="case-table-head">
+            <span data-i18n="caseColStatus">狀態</span>
+            <span data-i18n="caseColTitle">標題</span>
+            <span data-i18n="caseColTime">時間</span>
+            <span data-i18n="caseColAction">操作</span>
+          </div>
+          <ul id="caseList" class="case-list"></ul>
+        </div>
+      </div>
+
+      <div class="moves-block">
+        <h3 data-i18n="moveLog">調動紀錄</h3>
+        <ul id="moveList" class="move-list"></ul>
+      </div>
+
+      <div class="dlg-actions edge desk-footer">
+        <button type="button" class="btn btn-primary" id="btnDeskSave" data-i18n="save">儲存</button>
+        <button type="button" class="btn" id="btnDeskCancel" data-i18n="cancel">取消</button>
+        <button type="button" class="btn btn-danger" id="btnDeleteDesk" data-i18n="deleteDesk">刪除此枱</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="dlgCase" class="dlg">
+    <form id="formCase">
+      <h2 id="dlgCaseTitle" data-i18n="addCaseTitle">新增個案</h2>
+      <label><span data-i18n="caseTitleLabel">標題</span> <span class="req">*</span>
+        <input id="caseTitle" required maxlength="100" data-i18n-placeholder="caseTitlePlaceholder" placeholder="簡短標題" />
+      </label>
+      <label><span data-i18n="whatHappened">發生咩事</span>
+        <textarea id="caseWhat" rows="3" maxlength="2000"></textarea>
+      </label>
+      <label><span data-i18n="whatDone">做咗咩</span>
+        <textarea id="caseDone" rows="3" maxlength="2000"></textarea>
+      </label>
+      <label class="status-row"><span data-i18n="status">狀態</span>
+        <select id="caseStatus">
+          <option value="open" data-i18n="statusOpen">未完</option>
+          <option value="done" data-i18n="statusDone">已完</option>
+        </select>
+      </label>
+      <div class="dlg-actions">
+        <button type="submit" class="btn btn-primary" value="ok" data-i18n="save">儲存</button>
+        <button type="button" class="btn" id="btnCaseCancel" data-i18n="cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgMove" class="dlg">
+    <form id="formMove">
+      <h2 data-i18n="moveUser">調動用戶</h2>
+      <p id="moveMessage"></p>
+      <div class="dlg-actions">
+        <button type="submit" class="btn btn-primary" value="ok" data-i18n="confirm">確認</button>
+        <button type="button" class="btn" id="btnMoveCancel" data-i18n="cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
